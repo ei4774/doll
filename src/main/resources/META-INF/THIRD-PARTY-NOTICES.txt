@@ -1,0 +1,4 @@
+Doll bundles JLayer 1.0.1 (javazoom:jlayer:1.0.1) for MP3 decoding.
+The artifact metadata identifies its license as the GNU Lesser General Public License.
+See the JLayer upstream repository for source and license information:
+https://github.com/umjammer/jlayer

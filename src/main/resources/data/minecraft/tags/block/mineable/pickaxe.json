@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "doll:config_machine",
+    "doll:music_visualizer"
+  ]
+}

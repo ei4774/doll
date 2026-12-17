@@ -1,0 +1,60 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.gradle.userdev' version '7.0.192'
+}
+
+group = 'dev.ei4774'
+version = "${mod_version}-${mod_loader}-${minecraft_version}"
+
+base {
+    archivesName = 'doll'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    maven { name = 'NeoForgedMirror'; url = 'https://bmclapi2.bangbang93.com/maven/' }
+    maven { name = 'NeoForged'; url = 'https://maven.neoforged.net/releases' }
+    maven { name = 'Curios'; url = 'https://maven.theillusivec4.top/' }
+    mavenCentral()
+}
+
+configurations {
+    audioRuntime
+    runtimeOnly.extendsFrom(audioRuntime)
+}
+
+dependencies {
+    implementation "net.neoforged:neoforge:${neo_version}"
+    compileOnly "top.theillusivec4.curios:curios-neoforge:${curios_version}"
+    compileOnly files('../tests/lib/Jade-1.21.1-NeoForge-15.10.0.jar')
+    compileOnly 'javazoom:jlayer:1.0.1'
+    audioRuntime 'javazoom:jlayer:1.0.1'
+    compileOnly files('../tests/audio/lib/jaad-0.9.4.jar')
+    audioRuntime files('../tests/audio/lib/jaad-0.9.4.jar')
+}
+
+tasks.named('jar', Jar).configure {
+    from {
+        configurations.audioRuntime.collect { zipTree(it) }
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/INDEX.LIST'
+}
+
+runs {
+    configureEach { run -> run.arguments.add '--nogui' }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    def props = [version: project.version.toString()]
+    inputs.properties(props)
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand(props)
+    }
+}

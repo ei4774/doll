@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "WWW",
+    "W W",
+    "WWW"
+  ],
+  "key": {
+    "W": {
+      "tag": "doll:wool"
+    }
+  },
+  "result": {
+    "id": "doll:doll",
+    "count": 1
+  }
+}

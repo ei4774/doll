@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "doll:block/doll_particle"
+    }
+  }
+}
