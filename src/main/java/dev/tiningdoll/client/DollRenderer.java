@@ -26,7 +26,7 @@ public final class DollRenderer implements BlockEntityRenderer<DollBlockEntity> 
         pose.pushPose();
         pose.rotateAround(Axis.YP.rotationDegrees(yaw), 0.5F, 0.0F, 0.5F);
         pose.mulPose(DollVisualizerClient.transform(doll, partialTick));
-        ItemStack stack = doll.createItemStack();
+        ItemStack stack = doll.renderStack();
         DollVisual.renderBlock(itemRenderer, stack, doll.getDisplayedItem(), doll.getLevel(),
                 pose, buffers, light, overlay);
         pose.popPose();

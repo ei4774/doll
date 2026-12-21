@@ -1,6 +1,7 @@
 plugins {
     id 'java-library'
     id 'net.neoforged.gradle.userdev' version '7.0.192'
+    id 'com.gradleup.shadow' version '8.3.9'
 }
 
 group = 'dev.ei4774'
@@ -35,11 +36,24 @@ dependencies {
 }
 
 tasks.named('jar', Jar).configure {
+    archiveClassifier = 'unrelocated'
+    destinationDirectory.set(layout.buildDirectory.dir('tmp/unrelocated'))
     from {
         configurations.audioRuntime.collect { zipTree(it) }
     }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/INDEX.LIST'
+}
+
+tasks.named('shadowJar').configure {
+    configurations = [project.configurations.audioRuntime]
+    relocate 'javazoom.jl', 'dev.tiningdoll.internal.jlayer'
+    archiveClassifier.set('')
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/INDEX.LIST'
+}
+
+tasks.named('assemble').configure {
+    dependsOn tasks.named('shadowJar')
 }
 
 runs {

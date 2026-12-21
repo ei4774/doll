@@ -35,6 +35,8 @@ public final class DollBlockEntity extends BlockEntity {
     private DollSettings settings = DollSettings.DEFAULT;
     private CustomData customData = CustomData.EMPTY;
     private ItemStack displayedItem = ItemStack.EMPTY;
+    private ItemStack renderStack = ItemStack.EMPTY;
+    private boolean renderStackDirty = true;
     @Nullable private ResolvableProfile profile;
     @Nullable private Component customName;
     private boolean displayUpdatePending;
@@ -102,6 +104,14 @@ public final class DollBlockEntity extends BlockEntity {
         return result;
     }
 
+    public ItemStack renderStack() {
+        if (renderStackDirty) {
+            renderStack = createItemStack();
+            renderStackDirty = false;
+        }
+        return renderStack;
+    }
+
     void interact(Player player) {
         if (level == null || level.isClientSide || player.isSpectator()) return;
         ItemStack offered = player.getMainHandItem();
@@ -121,6 +131,7 @@ public final class DollBlockEntity extends BlockEntity {
             }
         }
 
+        renderStackDirty = true;
         displayUpdatePending = true;
         if (getBlockState().getValue(DollBlock.POWERED)) syncMusicPower();
         setChanged();
@@ -153,6 +164,7 @@ public final class DollBlockEntity extends BlockEntity {
         customName = input.get(DataComponents.CUSTOM_NAME);
         customData = input.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
         settings = DollSettings.from(customData);
+        renderStackDirty = true;
         displayUpdatePending = true;
     }
 
@@ -210,6 +222,7 @@ public final class DollBlockEntity extends BlockEntity {
                 : null;
         customName = tag.contains("DollCustomName") ? parseCustomNameSafe(tag.getString("DollCustomName"), registries)
                 : tag.contains("DollDisplayName") ? Component.literal(tag.getString("DollDisplayName")) : null;
+        renderStackDirty = true;
         updateMusic();
     }
 
@@ -309,23 +322,25 @@ public final class DollBlockEntity extends BlockEntity {
 
     public float spinDegrees(float partialTick) {
         if (level == null || (settings.requiresRedstone() && !getBlockState().getValue(DollBlock.POWERED))) return 0.0F;
-        long elapsed = settings.requiresRedstone() ? level.getGameTime() - poweredStartTick : level.getGameTime();
+        long gameTime = level.getGameTime();
+        long elapsed = settings.requiresRedstone() ? gameTime - poweredStartTick : gameTime;
         if (elapsed < 0L) elapsed = 0L;
         return DollMotion.configuredYawDegrees(elapsed, partialTick, settings.rotationSpeed());
     }
 
     public double visualStretch(float partialTick) {
         if (level == null) return 0.0D;
+        long gameTime = level.getGameTime();
         boolean powered = getBlockState().getValue(DollBlock.POWERED);
         if (settings.requiresRedstone() && !powered) {
             return jumpStartedAt == Long.MIN_VALUE ? 0.0D
-                    : DollMotion.singleStretch((double)(level.getGameTime() - jumpStartedAt) + partialTick);
+                    : DollMotion.singleStretch((double)(gameTime - jumpStartedAt) + partialTick);
         }
-        long elapsed = settings.requiresRedstone() ? level.getGameTime() - poweredStartTick : level.getGameTime();
+        long elapsed = settings.requiresRedstone() ? gameTime - poweredStartTick : gameTime;
         if (elapsed < 0L) elapsed = 0L;
         double phase = DollMotion.configuredStretch(elapsed, partialTick, settings);
         if (!powered && jumpStartedAt != Long.MIN_VALUE) {
-            phase += DollMotion.singleStretch((double)(level.getGameTime() - jumpStartedAt) + partialTick);
+            phase += DollMotion.singleStretch((double)(gameTime - jumpStartedAt) + partialTick);
         }
         return Math.clamp(phase, -1.0D, 1.0D);
     }

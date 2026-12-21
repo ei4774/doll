@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -54,6 +55,7 @@ final class DollSkinRenderer {
     private static final Map<String, CompletableFuture<@Nullable SkinInfo>> SKINS = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, int[]> PIXELS = new ConcurrentHashMap<>();
     private static final Map<String, LocalSkinCache> LOCAL_SKINS = new ConcurrentHashMap<>();
+    private static final Pattern SKIN_NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
     private static final Field HTTP_TEXTURE_FILE = findHttpTextureFile();
     private static BakedModel cachedModel;
     private static Mesh cachedMesh;
@@ -129,7 +131,7 @@ final class DollSkinRenderer {
 
     @Nullable
     private static SkinInfo localSkin(String name) {
-        if (!name.matches("[A-Za-z0-9_]{1,16}")) return null;
+        if (!SKIN_NAME.matcher(name).matches()) return null;
         long now = System.currentTimeMillis();
         LocalSkinCache cached = LOCAL_SKINS.get(name);
         if (cached != null && now - cached.checkedAt() < 1000L) return cached.skin();

@@ -42,6 +42,7 @@ public final class DollMusic {
 
     private static final Map<DollBlockEntity, Playback> PLAYING = new IdentityHashMap<>();
     private static final Map<Path, CompletableFuture<Double>> DURATIONS = new java.util.HashMap<>();
+    private static final List<DollBlockEntity> UPDATE_BUFFER = new ArrayList<>();
     private static int ticks;
 
     private DollMusic() {
@@ -122,7 +123,7 @@ public final class DollMusic {
         String fileName = doll.audioFileName();
         String hash = doll.audioSha256();
         if (fileName.isBlank() || hash.isBlank()) return null;
-        Path file = DollAudioClientCache.find(doll.getBlockPos(), hash);
+        Path file = DollAudioClientCache.find(hash);
         if (file == null) {
             DollAudioClientCache.request(doll.getBlockPos(), hash);
             return null;
@@ -173,18 +174,20 @@ public final class DollMusic {
     public static void tick(ClientTickEvent.Post event) {
         if (++ticks < 1) return;
         ticks = 0;
-        for (DollBlockEntity doll : List.copyOf(PLAYING.keySet())) update(doll);
+        UPDATE_BUFFER.clear();
+        UPDATE_BUFFER.addAll(PLAYING.keySet());
+        for (int index = 0; index < UPDATE_BUFFER.size(); index++) update(UPDATE_BUFFER.get(index));
     }
 
     @SubscribeEvent
     public static void unload(LevelEvent.Unload event) {
         if (!(event.getLevel() instanceof ClientLevel level)) return;
-        PLAYING.entrySet().removeIf(entry -> {
-            if (entry.getKey().getLevel() != level) return false;
-            if (entry.getValue().sound() != null) {
-                Minecraft.getInstance().getSoundManager().stop(entry.getValue().sound());
-            }
-            return true;
-        });
+        UPDATE_BUFFER.clear();
+        UPDATE_BUFFER.addAll(PLAYING.keySet());
+        for (int index = 0; index < UPDATE_BUFFER.size(); index++) {
+            DollBlockEntity doll = UPDATE_BUFFER.get(index);
+            if (doll.getLevel() == level) stop(doll);
+        }
+        UPDATE_BUFFER.clear();
     }
 }

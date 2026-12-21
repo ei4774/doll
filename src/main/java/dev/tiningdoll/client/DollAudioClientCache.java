@@ -1,6 +1,7 @@
 package dev.tiningdoll.client;
 
 import com.mojang.logging.LogUtils;
+import dev.tiningdoll.DollAudioFormats;
 import dev.tiningdoll.DollAudioPayloads;
 import dev.tiningdoll.DollAudioPayloads.AudioChunk;
 import dev.tiningdoll.DollAudioRequestQueue;
@@ -40,7 +41,7 @@ public final class DollAudioClientCache {
     private DollAudioClientCache() {
     }
 
-    public static synchronized Path find(BlockPos pos, String sha256) {
+    public static synchronized Path find(String sha256) {
         if (!isHash(sha256)) return null;
         indexCache();
         Path file = CACHED.get(sha256);
@@ -48,7 +49,7 @@ public final class DollAudioClientCache {
     }
 
     public static synchronized void request(BlockPos pos, String sha256) {
-        if (!isHash(sha256) || Minecraft.getInstance().getConnection() == null || find(pos, sha256) != null) return;
+        if (!isHash(sha256) || Minecraft.getInstance().getConnection() == null || find(sha256) != null) return;
         long now = System.nanoTime();
         Long failedUntil = FAILED_UNTIL.get(sha256);
         if (failedUntil != null && now < failedUntil) return;
@@ -82,7 +83,7 @@ public final class DollAudioClientCache {
                 || (chunk.data().length == 0 && chunk.offset() != chunk.totalBytes())
                 || chunk.data().length > 24 * 1024
                 || chunk.offset() + (long)chunk.data().length > chunk.totalBytes()
-                || !isExtension(chunk.extension())) {
+                || !DollAudioFormats.isSupportedExtension(chunk.extension())) {
             fail(chunk.sha256(), true);
             return;
         }
@@ -158,7 +159,9 @@ public final class DollAudioClientCache {
                             if (dot == 64) {
                                 String hash = name.substring(0, dot);
                                 String extension = name.substring(dot + 1);
-                                if (isHash(hash) && isExtension(extension)) CACHED.putIfAbsent(hash, file);
+                                if (isHash(hash) && DollAudioFormats.isSupportedExtension(extension)) {
+                                    CACHED.putIfAbsent(hash, file);
+                                }
                             }
                         });
             }
@@ -187,10 +190,6 @@ public final class DollAudioClientCache {
     }
 
     private static boolean isHash(String hash) {
-        return hash != null && hash.matches("[0-9a-f]{64}");
-    }
-
-    private static boolean isExtension(String extension) {
-        return extension != null && extension.matches("(?i)(ogg|wav|mp3|m4a|aiff|aif|au)");
+        return DollAudioFormats.isSha256(hash);
     }
 }

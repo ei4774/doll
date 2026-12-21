@@ -1,7 +1,9 @@
 package dev.tiningdoll;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -85,7 +87,9 @@ public final class DollVisualizerBlockEntity extends BlockEntity implements Menu
     }
 
     public void setAmplitudeTenths(int value) {
-        amplitudeTenths = Math.clamp(value, DollVisualizerRows.MIN_AMPLITUDE, DollVisualizerRows.MAX_AMPLITUDE);
+        int clamped = Math.clamp(value, DollVisualizerRows.MIN_AMPLITUDE, DollVisualizerRows.MAX_AMPLITUDE);
+        if (amplitudeTenths == clamped) return;
+        amplitudeTenths = clamped;
         changed();
     }
 
@@ -445,8 +449,9 @@ public final class DollVisualizerBlockEntity extends BlockEntity implements Menu
             if (isRecord(registries, stack)) savedRecords.add(stack.copyWithCount(1));
         }
         recordPlaylist = List.copyOf(savedRecords);
-        playOrder = validOrder(tag.getIntArray("PlayOrder"), selectedFile.isEmpty()
-                ? recordPlaylist.size() : filePlaylist.size()) ? tag.getIntArray("PlayOrder").clone() : new int[0];
+        int[] savedOrder = tag.getIntArray("PlayOrder");
+        playOrder = validOrder(savedOrder, selectedFile.isEmpty()
+                ? recordPlaylist.size() : filePlaylist.size()) ? savedOrder.clone() : new int[0];
         playPosition = playOrder.length == 0 ? 0
                 : Math.clamp(tag.getInt("PlayPosition"), 0, playOrder.length - 1);
         ItemStack savedActive = ItemStack.parseOptional(registries, tag.getCompound("ActiveRecord"));
@@ -457,10 +462,11 @@ public final class DollVisualizerBlockEntity extends BlockEntity implements Menu
         selectedRecordIndex = activeIndex >= 0 ? activeIndex
                 : Math.clamp(tag.getInt("SelectedRecordIndex"), 0, Math.max(0, recordPlaylist.size() - 1));
         ArrayList<BlockPos> row = new ArrayList<>();
+        Set<BlockPos> seenPositions = new HashSet<>();
         for (long packed : tag.getLongArray("ConnectedDolls")) {
             BlockPos pos = BlockPos.of(packed);
             if (row.size() >= DollVisualizerRows.MAX_DOLLS) break;
-            if (!row.contains(pos) && pos.distSqr(worldPosition) <= 64.0D * 64.0D) row.add(pos);
+            if (seenPositions.add(pos) && pos.distSqr(worldPosition) <= 64.0D * 64.0D) row.add(pos);
         }
         connectedDolls = List.copyOf(row);
         if (level != null && level.isClientSide) updateClient();

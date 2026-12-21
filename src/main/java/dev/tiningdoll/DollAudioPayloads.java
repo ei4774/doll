@@ -195,10 +195,11 @@ public final class DollAudioPayloads {
     }
 
     private static String authorizedFile(ServerLevel level, BlockPos pos, String hash) {
-        if (level.getBlockEntity(pos) instanceof DollBlockEntity doll
+        var entity = level.getBlockEntity(pos);
+        if (entity instanceof DollBlockEntity doll
                 && level.getBlockState(pos).getValue(DollBlock.POWERED)
                 && hash.equals(doll.audioSha256()) && !doll.audioFileName().isBlank()) return doll.audioFileName();
-        if (level.getBlockEntity(pos) instanceof DollVisualizerBlockEntity visualizer
+        if (entity instanceof DollVisualizerBlockEntity visualizer
                 && visualizer.playing() && hash.equals(visualizer.audioSha256())
                 && !visualizer.selectedFile().isBlank()) return visualizer.selectedFile();
         return null;
@@ -211,7 +212,8 @@ public final class DollAudioPayloads {
             throw new IOException("Invalid audio file name");
         }
         Path candidate = audioRoot.resolve(fileName);
-        if (!Files.isRegularFile(candidate, LinkOption.NOFOLLOW_LINKS) || !isSupported(candidate)) {
+        if (!Files.isRegularFile(candidate, LinkOption.NOFOLLOW_LINKS)
+                || !DollAudioFormats.isSupported(candidate)) {
             throw new IOException("Audio file is unavailable");
         }
         Path realPath = candidate.toRealPath();
@@ -239,8 +241,9 @@ public final class DollAudioPayloads {
 
     private static boolean isSafeAudioFile(Path file) {
         try {
-            return Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)
-                    && Files.size(file) > 0 && Files.size(file) <= MAX_AUDIO_BYTES && isSupported(file);
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) return false;
+            long size = Files.size(file);
+            return size > 0 && size <= MAX_AUDIO_BYTES && DollAudioFormats.isSupported(file);
         } catch (IOException unavailable) {
             return false;
         }
@@ -270,12 +273,6 @@ public final class DollAudioPayloads {
         return hash;
     }
 
-    private static boolean isSupported(Path file) {
-        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
-        return name.endsWith(".ogg") || name.endsWith(".wav") || name.endsWith(".mp3")
-                || name.endsWith(".m4a") || name.endsWith(".aiff") || name.endsWith(".aif") || name.endsWith(".au");
-    }
-
     private static String extension(Path file) throws IOException {
         String name = file.getFileName().toString();
         int dot = name.lastIndexOf('.');
@@ -284,7 +281,7 @@ public final class DollAudioPayloads {
     }
 
     private static boolean isValidHash(String hash) {
-        return hash != null && hash.matches("[0-9a-f]{64}");
+        return DollAudioFormats.isSha256(hash);
     }
 
     public record AudioSelection(String fileName, String sha256, boolean looping) {

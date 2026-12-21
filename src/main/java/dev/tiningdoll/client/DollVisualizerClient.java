@@ -28,6 +28,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.AudioStream;
 import net.minecraft.client.sounds.JOrbisAudioStream;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
@@ -49,6 +50,7 @@ public final class DollVisualizerClient {
     private static final Map<BlockPos, Link> LINKS = new HashMap<>();
     private static final Map<String, CompletableFuture<DollSpectrum>> ANALYSES = new LinkedHashMap<>();
     private static final int MAX_CACHED_TRACKS = 4;
+    private static final List<DollVisualizerBlockEntity> UPDATE_BUFFER = new ArrayList<>();
 
     private record Link(DollVisualizerBlockEntity controller, int bar, int bars) {
     }
@@ -82,8 +84,8 @@ public final class DollVisualizerClient {
             return;
         }
         String key = controller.startedAt() + ":" + controller.selectedFile() + ":" + controller.audioSha256()
-                + ":" + controller.playbackMode().ordinal() + ":" + controller.activeRecord().getComponents().hashCode()
-                + ":" + controller.record().getComponents().hashCode();
+                + ":" + controller.playbackMode().ordinal() + ":" + itemKey(controller.activeRecord())
+                + ":" + itemKey(controller.record());
         Playback state = ACTIVE.get(controller);
         boolean linksChanged = false;
         if (state == null || !state.key.equals(key)) {
@@ -92,8 +94,9 @@ public final class DollVisualizerClient {
             ACTIVE.put(controller, state);
             linksChanged = true;
         }
-        if (linksChanged || !state.linked.equals(controller.connectedDolls())) {
-            state.linked = List.copyOf(controller.connectedDolls());
+        List<BlockPos> connected = controller.connectedDolls();
+        if (linksChanged || !state.linked.equals(connected)) {
+            state.linked = List.copyOf(connected);
             rebuildLinks();
         }
         if (minecraft.player == null || minecraft.player.distanceToSqr(controller.getBlockPos().getCenter()) > 4096.0D) {
@@ -138,7 +141,7 @@ public final class DollVisualizerClient {
 
     private static void prepare(DollVisualizerBlockEntity controller, Playback state) {
         if (!controller.selectedFile().isEmpty()) {
-            state.file = DollAudioClientCache.find(controller.getBlockPos(), controller.audioSha256());
+            state.file = DollAudioClientCache.find(controller.audioSha256());
             if (state.file == null) {
                 DollAudioClientCache.request(controller.getBlockPos(), controller.audioSha256());
                 return;
@@ -226,8 +229,13 @@ public final class DollVisualizerClient {
     }
 
     static double renderRadius(DollBlockEntity doll) {
-        return DollVisual.renderRadius(doll.createItemStack())
+        return DollVisual.renderRadius(doll.renderStack())
                 * (controls(doll) ? DollVisualizerRows.MAX_STRETCH : 1.0D);
+    }
+
+    private static String itemKey(ItemStack stack) {
+        if (stack.isEmpty()) return "";
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()) + ":" + stack.getComponents().hashCode();
     }
 
     private static Link link(DollBlockEntity doll) {
@@ -274,14 +282,20 @@ public final class DollVisualizerClient {
 
     @SubscribeEvent
     public static void tick(ClientTickEvent.Post event) {
-        for (DollVisualizerBlockEntity controller : List.copyOf(ACTIVE.keySet())) update(controller);
+        UPDATE_BUFFER.clear();
+        UPDATE_BUFFER.addAll(ACTIVE.keySet());
+        for (int index = 0; index < UPDATE_BUFFER.size(); index++) update(UPDATE_BUFFER.get(index));
     }
 
     @SubscribeEvent
     public static void unload(LevelEvent.Unload event) {
         if (!(event.getLevel() instanceof ClientLevel level)) return;
-        for (DollVisualizerBlockEntity controller : List.copyOf(ACTIVE.keySet())) {
+        UPDATE_BUFFER.clear();
+        UPDATE_BUFFER.addAll(ACTIVE.keySet());
+        for (int index = 0; index < UPDATE_BUFFER.size(); index++) {
+            DollVisualizerBlockEntity controller = UPDATE_BUFFER.get(index);
             if (controller.getLevel() == level) stop(controller);
         }
+        UPDATE_BUFFER.clear();
     }
 }
